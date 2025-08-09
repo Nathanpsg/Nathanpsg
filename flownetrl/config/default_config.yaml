@@ -1,0 +1,225 @@
+# FlowNetRL Default Configuration
+# 基于深度强化学习的多目标股票池动态管理框架配置文件
+
+# 实验设置
+experiment:
+  name: "flownetrl_experiment"
+  seed: 42
+  device: "cuda"  # cuda, cpu, auto
+  log_level: "INFO"
+  save_dir: "./results"
+  
+# 数据配置
+data:
+  # 数据源设置 (用户需要自行实现数据获取)
+  source: "custom"  # custom, yfinance, akshare
+
+  # 股票池配置 - 您需要根据研究目标选择
+  # 选项1: CSI300成分股 (中国市场)
+  symbols: ["000001.SZ", "000002.SZ", "000858.SZ", "600000.SS", "600519.SS"]  # 示例，实际应包含更多
+
+  # 选项2: STOXX600成分股 (欧洲市场)
+  # symbols: ["ASML.AS", "SAP.DE", "NESN.SW", "MC.PA", "OR.PA"]
+
+  # 选项3: 自定义股票池
+  # symbols: ["AAPL", "GOOGL", "MSFT", "TSLA", "AMZN"]
+
+  start_date: "2018-01-01"
+  end_date: "2024-12-31"
+  
+  # 特征工程
+  features:
+    # 基础特征
+    log_returns: true
+    trading_volume: true
+    turnover_rate: true
+    volatility: true
+    
+    # 流动性指标
+    amihud_liquidity: true
+    bid_ask_spread: true
+    
+    # 技术指标
+    rsi_period: 14
+    ma_periods: [5, 10, 20, 50]
+    macd_params: [12, 26, 9]
+    
+    # 时间窗口
+    lookback_window: 20
+    prediction_horizon: 1
+
+# 模型架构配置
+model:
+  # Transformer编码器
+  transformer:
+    d_model: 256
+    nhead: 8
+    num_layers: 6
+    dim_feedforward: 1024
+    dropout: 0.1
+    activation: "relu"
+    
+  # 流动性掩码
+  liquidity_mask:
+    volume_threshold: 1000000  # 最小交易量
+    amihud_threshold: 0.01     # Amihud流动性比率阈值
+    volatility_threshold: 0.05  # 波动率阈值
+    
+  # SAC智能体
+  sac_agent:
+    actor_lr: 3e-4
+    critic_lr: 3e-4
+    alpha_lr: 3e-4
+    gamma: 0.99
+    tau: 0.005
+    alpha: 0.2
+    automatic_entropy_tuning: true
+    hidden_size: 256
+    
+# 多目标奖励函数
+reward:
+  # 权重参数
+  alpha: 0.4    # 收益权重
+  beta: 0.3     # 风险权重  
+  gamma: 0.2    # 交易成本权重
+  delta: 0.1    # 流动性权重
+  
+  # 风险度量
+  risk_measure: "volatility"  # volatility, var, cvar
+  risk_window: 20
+  
+  # 交易成本
+  transaction_cost: 0.001
+  impact_cost: 0.0005
+
+# 训练配置
+training:
+  # 基本参数
+  num_episodes: 1000
+  max_steps_per_episode: 252  # 一年交易日
+  batch_size: 64
+  replay_buffer_size: 100000
+  
+  # 学习参数
+  learning_starts: 1000
+  train_freq: 1
+  target_update_freq: 1
+  gradient_steps: 1
+  
+  # 评估
+  eval_freq: 100
+  eval_episodes: 10
+  
+  # 保存
+  save_freq: 500
+  checkpoint_dir: "./checkpoints"
+
+# 回测配置
+backtesting:
+  # 时间设置
+  train_start: "2018-01-01"
+  train_end: "2022-12-31"
+  test_start: "2023-01-01"
+  test_end: "2024-12-31"
+
+  # 投资组合设置
+  initial_capital: 1000000      # 初始资金100万
+  rebalance_freq: "daily"       # 调仓频率：daily, weekly, monthly
+  max_positions: 20             # 最大持仓股票数量
+  min_weight: 0.01             # 单只股票最小权重1%
+  max_weight: 0.15             # 单只股票最大权重15%
+
+  # 基准设置 - 您的研究基准
+  benchmark: "csi300"          # csi300, stoxx600, sp500, equal_weight
+  benchmark_file: "examples/data/benchmark_data.csv"  # 基准数据文件路径
+
+# 基线模型配置
+baselines:
+  # 规则基础模型
+  rule_based:
+    top_n: 20
+    rebalance_freq: "monthly"
+    
+  # XGBoost
+  xgboost:
+    n_estimators: 100
+    max_depth: 6
+    learning_rate: 0.1
+    
+  # ALSTM
+  alstm:
+    hidden_size: 128
+    num_layers: 2
+    dropout: 0.2
+    
+  # TCN
+  tcn:
+    num_channels: [64, 64, 64]
+    kernel_size: 3
+    dropout: 0.2
+    
+  # PPO
+  ppo:
+    learning_rate: 3e-4
+    n_steps: 2048
+    batch_size: 64
+    n_epochs: 10
+
+# 评估指标
+metrics:
+  # 收益指标
+  returns:
+    - "total_return"
+    - "annualized_return"
+    - "excess_return"
+    
+  # 风险指标  
+  risk:
+    - "volatility"
+    - "max_drawdown"
+    - "var_95"
+    - "cvar_95"
+    
+  # 风险调整收益
+  risk_adjusted:
+    - "sharpe_ratio"
+    - "sortino_ratio"
+    - "calmar_ratio"
+    
+  # 交易指标
+  trading:
+    - "turnover_rate"
+    - "transaction_costs"
+    - "hit_rate"
+    
+  # 流动性指标
+  liquidity:
+    - "avg_liquidity_score"
+    - "liquidity_weighted_return"
+
+# 可视化配置
+visualization:
+  # 图表设置
+  style: "seaborn"
+  figsize: [12, 8]
+  dpi: 300
+  
+  # 颜色主题
+  colors:
+    primary: "#1f77b4"
+    secondary: "#ff7f0e"
+    success: "#2ca02c"
+    danger: "#d62728"
+    
+  # 输出格式
+  formats: ["png", "pdf"]
+  save_plots: true
+  show_plots: false
+
+# 日志配置
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "flownetrl.log"
+  max_bytes: 10485760  # 10MB
+  backup_count: 5
